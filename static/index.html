@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoxCPM2 本地语音生成工具</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fa;
+      --panel: #ffffff;
+      --text: #1f2933;
+      --muted: #5b6673;
+      --border: #d6dde6;
+      --primary: #1864ab;
+      --primary-dark: #124f86;
+      --danger-bg: #fff1f0;
+      --danger-text: #a8071a;
+      --ok-bg: #effaf1;
+      --ok-text: #176f2c;
+      --info-bg: #eef6ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    main {
+      width: min(960px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 40px;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .notice,
+    form,
+    .result,
+    .guide {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .notice {
+      background: var(--info-bg);
+    }
+
+    ul {
+      margin: 8px 0 0;
+      padding-left: 20px;
+    }
+
+    li + li {
+      margin-top: 4px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    textarea,
+    input[type="text"],
+    input[type="file"],
+    select {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    textarea {
+      resize: vertical;
+    }
+
+    .mode-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .mode-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-weight: 500;
+      background: #fff;
+    }
+
+    .hint {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    button {
+      min-width: 120px;
+      min-height: 42px;
+      border: 0;
+      border-radius: 6px;
+      padding: 10px 18px;
+      font: inherit;
+      font-weight: 700;
+      color: #fff;
+      background: var(--primary);
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--primary-dark);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.65;
+    }
+
+    .status {
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      border-radius: 6px;
+      padding: 10px 12px;
+      border: 1px solid transparent;
+      background: #f0f2f5;
+      color: var(--muted);
+    }
+
+    .status.error {
+      background: var(--danger-bg);
+      border-color: #ffccc7;
+      color: var(--danger-text);
+    }
+
+    .status.success {
+      background: var(--ok-bg);
+      border-color: #b7eb8f;
+      color: var(--ok-text);
+    }
+
+    .result[hidden],
+    .hidden {
+      display: none;
+    }
+
+    audio {
+      width: 100%;
+      margin: 8px 0 12px;
+    }
+
+    a {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .file-name {
+      color: var(--muted);
+      word-break: break-all;
+      margin: 0 0 8px;
+    }
+
+    @media (max-width: 720px) {
+      main {
+        width: min(100% - 20px, 960px);
+        padding-top: 18px;
+      }
+
+      h1 {
+        font-size: 23px;
+      }
+
+      .mode-list {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>VoxCPM2 本地语音生成工具</h1>
+
+    <section class="notice" aria-label="使用提示">
+      <h2>本机使用提示</h2>
+      <ul>
+        <li>当前为 CPU-only 模式，不使用 CUDA、vLLM、Nano-vLLM 或 Docker。</li>
+        <li>第一次生成会下载 VoxCPM2 模型，可能比较慢。</li>
+        <li>i5-14600KF 无显卡时建议先输入 50～150 字短文本测试。</li>
+        <li>CPU 模式下推理步数越大越慢，建议先用 4。</li>
+        <li>只能克隆自己或已获得明确授权的声音，不要用于冒充、诈骗、骚扰、违法或误导性内容。</li>
+      </ul>
+    </section>
+
+    <form id="voice-form">
+      <div class="field">
+        <label>模式选择</label>
+        <div class="mode-list">
+          <label class="mode-option">
+            <input type="radio" name="mode" value="tts" checked>
+            普通生成 / 声音设计
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="mode" value="clone">
+            声音克隆 / 可控克隆
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="mode" value="ultimate">
+            高保真克隆 / 极致克隆
+          </label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="text">目标文本</label>
+        <textarea id="text" name="text" rows="5" placeholder="你好，这是一次 VoxCPM2 本地语音生成测试。"></textarea>
+        <div class="hint">建议先控制在 50～150 字以内，确认效果后再尝试更长文本。</div>
+      </div>
+
+      <div class="field" id="control-field">
+        <label for="control">风格控制</label>
+        <input id="control" name="control" type="text" placeholder="年轻男性，普通话，语速稍慢，自然">
+        <div class="hint">普通生成和声音克隆可用，高保真克隆模式会自动隐藏。</div>
+      </div>
+
+      <div class="field hidden" id="reference-field">
+        <label for="reference-audio">参考音频</label>
+        <input id="reference-audio" name="reference_audio" type="file" accept=".wav,.mp3,.m4a,.aac,.flac,audio/*">
+        <div class="hint">推荐 WAV、16kHz、mono 单声道、16-bit PCM、10～30 秒、单人说话、无背景音乐、无明显噪音或混响。</div>
+      </div>
+
+      <div class="field hidden" id="prompt-field">
+        <label for="prompt-text">参考音频逐字稿</label>
+        <textarea id="prompt-text" name="prompt_text" rows="4" placeholder="请填写参考音频里说的原文，尽量逐字一致。"></textarea>
+        <div class="hint">高保真克隆必须填写参考音频逐字稿，普通克隆不需要。</div>
+      </div>
+
+      <div class="field">
+        <label for="inference-timesteps">推理步数</label>
+        <select id="inference-timesteps" name="inference_timesteps">
+          <option value="4" selected>4</option>
+          <option value="6">6</option>
+          <option value="8">8</option>
+          <option value="10">10</option>
+        </select>
+        <div class="hint">CPU 模式下步数越大越慢，建议 4。</div>
+      </div>
+
+      <div class="actions">
+        <button id="generate-button" type="submit">生成</button>
+        <div id="status" class="status" role="status">等待输入。</div>
+      </div>
+    </form>
+
+    <section id="result" class="result" hidden>
+      <h2>生成结果</h2>
+      <p id="file-name" class="file-name"></p>
+      <audio id="audio-player" controls></audio>
+      <a id="download-link" href="#" download>下载 wav</a>
+    </section>
+
+    <section class="guide">
+      <h2>声音范本建议</h2>
+      <ul>
+        <li>最推荐：WAV、16kHz、mono 单声道、16-bit PCM、10～30 秒。</li>
+        <li>只保留一个人说话，无背景音乐，无明显噪音，无明显混响。</li>
+        <li>正常语速，不要喊，不要刻意压低嗓子，不要离麦克风太远。</li>
+        <li>也允许上传 mp3、m4a、aac、flac，程序内部会用 ffmpeg 统一转换为 16kHz、mono、wav。</li>
+        <li>不要上传他人隐私音频。</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("voice-form");
+    const statusBox = document.getElementById("status");
+    const button = document.getElementById("generate-button");
+    const result = document.getElementById("result");
+    const audioPlayer = document.getElementById("audio-player");
+    const downloadLink = document.getElementById("download-link");
+    const fileName = document.getElementById("file-name");
+    const controlField = document.getElementById("control-field");
+    const referenceField = document.getElementById("reference-field");
+    const promptField = document.getElementById("prompt-field");
+    const controlInput = document.getElementById("control");
+    const referenceInput = document.getElementById("reference-audio");
+    const promptText = document.getElementById("prompt-text");
+
+    function getMode() {
+      return document.querySelector("input[name='mode']:checked").value;
+    }
+
+    function setStatus(message, type) {
+      statusBox.textContent = message;
+      statusBox.className = "status";
+      if (type) {
+        statusBox.classList.add(type);
+      }
+    }
+
+    function updateModeFields() {
+      const mode = getMode();
+      const isClone = mode === "clone" || mode === "ultimate";
+      const isUltimate = mode === "ultimate";
+
+      referenceField.classList.toggle("hidden", !isClone);
+      promptField.classList.toggle("hidden", !isUltimate);
+      controlField.classList.toggle("hidden", isUltimate);
+      controlInput.disabled = isUltimate;
+      referenceInput.required = isClone;
+      promptText.required = isUltimate;
+    }
+
+    function getEndpoint(mode) {
+      if (mode === "clone") {
+        return "/api/clone";
+      }
+      if (mode === "ultimate") {
+        return "/api/ultimate-clone";
+      }
+      return "/api/tts";
+    }
+
+    async function parseResponse(response) {
+      try {
+        return await response.json();
+      } catch (error) {
+        return {
+          success: false,
+          message: `HTTP ${response.status}: 服务返回了非 JSON 响应。`
+        };
+      }
+    }
+
+    document.querySelectorAll("input[name='mode']").forEach((input) => {
+      input.addEventListener("change", updateModeFields);
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const mode = getMode();
+      const endpoint = getEndpoint(mode);
+      const text = document.getElementById("text").value.trim();
+
+      if (!text) {
+        setStatus("文本不能为空。", "error");
+        return;
+      }
+      if ((mode === "clone" || mode === "ultimate") && referenceInput.files.length === 0) {
+        setStatus("克隆模式必须上传参考音频。", "error");
+        return;
+      }
+      if (mode === "ultimate" && !promptText.value.trim()) {
+        setStatus("高保真克隆必须填写参考音频逐字稿。", "error");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("text", text);
+      formData.append("inference_timesteps", document.getElementById("inference-timesteps").value);
+      if (mode !== "ultimate") {
+        formData.append("control", controlInput.value.trim());
+      }
+      if (mode === "clone" || mode === "ultimate") {
+        formData.append("reference_audio", referenceInput.files[0]);
+      }
+      if (mode === "ultimate") {
+        formData.append("prompt_text", promptText.value.trim());
+      }
+
+      result.hidden = true;
+      audioPlayer.removeAttribute("src");
+      downloadLink.removeAttribute("href");
+      button.disabled = true;
+      button.textContent = "生成中";
+      setStatus("生成中，请不要重复提交。第一次生成可能需要等待模型下载。");
+
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          body: formData
+        });
+        const data = await parseResponse(response);
+        if (!data.success) {
+          setStatus(data.message || "生成失败。", "error");
+          return;
+        }
+
+        const audioUrl = `${data.url}?t=${Date.now()}`;
+        audioPlayer.src = audioUrl;
+        downloadLink.href = data.url;
+        downloadLink.download = data.filename || "voxcpm2.wav";
+        fileName.textContent = data.filename ? `文件名：${data.filename}` : "";
+        result.hidden = false;
+        setStatus("生成完成，可以播放或下载 wav。", "success");
+      } catch (error) {
+        setStatus(`请求失败：${error.message}`, "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = "生成";
+      }
+    });
+
+    updateModeFields();
+  </script>
+</body>
+</html>
